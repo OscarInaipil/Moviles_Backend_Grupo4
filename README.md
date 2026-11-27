@@ -14,6 +14,7 @@ Este repositorio contiene el microservicio REST en **Spring Boot** conectado a *
 * Spring Boot 4 (Spring Web MVC + Spring Data JPA)
 * PostgreSQL (`wim100_db`)
 * Maven Wrapper (`mvnw` / `mvnw.cmd`)
+* Docker y Docker Compose
 
 ---
 
@@ -97,3 +98,32 @@ Las pruebas usan JUnit 5 y Mockito sin requerir PostgreSQL activo:
 * `EvaluacionControllerTest`: cálculo de promedio, prevención de duplicados y validación de notas entre 1 y 5.
 * `AuthControllerTest`: inicio de sesión válido, campos vacíos y credenciales inválidas.
 * `EncriptadorTest`: generación consistente de hashes SHA-256.
+
+---
+
+## 6. Ejecutar con Docker
+Con Docker Desktop instalado se puede levantar el backend y la base de datos sin instalar PostgreSQL ni Java. Desde la carpeta del repositorio:
+
+```bash
+docker compose up --build
+```
+
+Esto crea dos contenedores:
+
+| Contenedor | Qué hace | Puerto en el computador |
+| :--- | :--- | :--- |
+| `wim100-db` | PostgreSQL 16 con la base `wim100_db` ya creada | `5433` |
+| `wim100-backend` | El microservicio Spring Boot, que se conecta a la base por dentro de Docker | `8080` |
+
+El backend queda en `http://localhost:8080` y la app Android se conecta igual que antes, por `http://10.0.2.2:8080/api/` desde el emulador. Al iniciar por primera vez se cargan las candidatas y las evaluadoras de prueba.
+
+Para detenerlo:
+
+```bash
+docker compose down
+```
+
+Los datos quedan guardados en el volumen `datos_postgres`. Para borrarlos y partir de cero se usa `docker compose down -v`.
+
+> [!NOTE]
+> Si el backend ya está corriendo desde IntelliJ, hay que detenerlo antes, porque los dos usan el puerto `8080`. La base de Docker usa el puerto `5433` para no chocar con un PostgreSQL instalado en el computador.
