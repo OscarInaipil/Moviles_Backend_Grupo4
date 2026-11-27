@@ -51,9 +51,11 @@ public class CandidataController {
 		if (candidata.getAniosExperiencia() == null || candidata.getAniosExperiencia() < 0) {
 			return ResponseEntity.badRequest().build();
 		}
-		if (candidata.getPerfilUrl() == null || candidata.getPerfilUrl().trim().isEmpty()) {
+		if (!esUrlValida(candidata.getPerfilUrl())) {
 			return ResponseEntity.badRequest().build();
 		}
+		candidata.setNombre(candidata.getNombre().trim());
+		candidata.setPerfilUrl(candidata.getPerfilUrl().trim());
 		if (candidata.getEstado() == null || candidata.getEstado().trim().isEmpty()) {
 			candidata.setEstado("Pendiente");
 		}
@@ -73,12 +75,21 @@ public class CandidataController {
 		}
 		CandidataEntity candidata = existente.get();
 		if (datos.getNombre() != null && !datos.getNombre().trim().isEmpty()) {
+			if (datos.getNombre().trim().length() < 3) {
+				return ResponseEntity.badRequest().build();
+			}
 			candidata.setNombre(datos.getNombre().trim());
 		}
-		if (datos.getAniosExperiencia() != null && datos.getAniosExperiencia() >= 0) {
+		if (datos.getAniosExperiencia() != null) {
+			if (datos.getAniosExperiencia() < 0) {
+				return ResponseEntity.badRequest().build();
+			}
 			candidata.setAniosExperiencia(datos.getAniosExperiencia());
 		}
 		if (datos.getPerfilUrl() != null && !datos.getPerfilUrl().trim().isEmpty()) {
+			if (!esUrlValida(datos.getPerfilUrl())) {
+				return ResponseEntity.badRequest().build();
+			}
 			candidata.setPerfilUrl(datos.getPerfilUrl().trim());
 		}
 		if (datos.getEstado() != null && !datos.getEstado().trim().isEmpty()) {
@@ -102,5 +113,13 @@ public class CandidataController {
 		evaluacionRepository.findByCandidataId(id).ifPresent(evaluacionRepository::delete);
 		candidataRepository.deleteById(id);
 		return ResponseEntity.noContent().build();
+	}
+
+	private boolean esUrlValida(String url) {
+		if (url == null) {
+			return false;
+		}
+		String limpia = url.trim();
+		return limpia.startsWith("http://") || limpia.startsWith("https://");
 	}
 }

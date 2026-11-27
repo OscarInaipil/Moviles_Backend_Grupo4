@@ -57,6 +57,12 @@ public class EvaluacionController {
 		if (evaluacion.getEvaluadoraId() == null || evaluacion.getEvaluadoraId().trim().length() < 3) {
 			return ResponseEntity.badRequest().body("El identificador de la evaluadora es invalido");
 		}
+		if (!esNotaValida(evaluacion.getNotaLiderazgo())
+				|| !esNotaValida(evaluacion.getNotaTrayectoria())
+				|| !esNotaValida(evaluacion.getNotaImpacto())
+				|| !esNotaValida(evaluacion.getNotaInnovacion())) {
+			return ResponseEntity.badRequest().body("Las notas deben estar entre 1 y 5");
+		}
 		if (evaluacion.getObservaciones() == null || evaluacion.getObservaciones().trim().length() < 10) {
 			return ResponseEntity.badRequest().body("La justificacion debe tener al menos 10 caracteres");
 		}
@@ -64,9 +70,14 @@ public class EvaluacionController {
 			evaluacion.setFechaEvaluacion(System.currentTimeMillis());
 		}
 
-		double suma = evaluacion.getNotaLiderazgo() + evaluacion.getNotaTrayectoria() + evaluacion.getNotaImpacto() + evaluacion.getNotaInnovacion();
+		double suma = evaluacion.getNotaLiderazgo()
+				+ evaluacion.getNotaTrayectoria()
+				+ evaluacion.getNotaImpacto()
+				+ evaluacion.getNotaInnovacion();
 		double promedio = Math.round((suma / 4.0) * 10.0) / 10.0;
 		evaluacion.setPuntajePromedio(promedio);
+		evaluacion.setEvaluadoraId(evaluacion.getEvaluadoraId().trim());
+		evaluacion.setObservaciones(evaluacion.getObservaciones().trim());
 		evaluacion.setId(null);
 
 		EvaluacionEntity guardada = evaluacionRepository.save(evaluacion);
@@ -76,5 +87,9 @@ public class EvaluacionController {
 		candidataRepository.save(candidata);
 
 		return ResponseEntity.status(HttpStatus.CREATED).body(guardada);
+	}
+
+	private boolean esNotaValida(Integer nota) {
+		return nota != null && nota >= 1 && nota <= 5;
 	}
 }

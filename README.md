@@ -85,3 +85,15 @@ Al iniciar por primera vez con la base vacía, se precargan 3 candidatas fictici
 | :--- | :--- | :--- |
 | `evaluadora1@wim100.cl` | `wim2026` | `EVA-01` |
 | `evaluadora2@wim100.cl` | `wim2026` | `EVA-02` |
+
+---
+
+## 5. Pruebas unitarias
+```bash
+mvnw.cmd test
+```
+Las pruebas usan JUnit 5 y Mockito sin requerir PostgreSQL activo:
+* `CandidataControllerTest`: CRUD y validaciones de URL y nombre.
+* `EvaluacionControllerTest`: cálculo de promedio, prevención de duplicados y validación de notas entre 1 y 5.
+* `AuthControllerTest`: inicio de sesión válido, campos vacíos y credenciales inválidas.
+* `EncriptadorTest`: generación consistente de hashes SHA-256.
