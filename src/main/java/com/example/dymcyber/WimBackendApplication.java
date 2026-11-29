@@ -49,21 +49,54 @@ public class WimBackendApplication {
 	@Bean
 	CommandLineRunner initUsuarios(UsuarioRepository usuarioRepository) {
 		return args -> {
-			if (usuarioRepository.count() == 0) {
-				UsuarioEntity u1 = new UsuarioEntity();
-				u1.setNombre("Camila Rojas");
-				u1.setCorreo("evaluadora1@wim100.cl");
-				u1.setContrasena(Encriptador.sha256("wim2026"));
-				u1.setCodigoEvaluadora("EVA-01");
-
-				UsuarioEntity u2 = new UsuarioEntity();
-				u2.setNombre("Daniela Soto");
-				u2.setCorreo("evaluadora2@wim100.cl");
-				u2.setContrasena(Encriptador.sha256("wim2026"));
-				u2.setCodigoEvaluadora("EVA-02");
-
-				usuarioRepository.saveAll(List.of(u1, u2));
-			}
+			crearUsuarioSiNoExiste(
+					usuarioRepository,
+					"Camila Rojas",
+					"evaluadora1@wim100.cl",
+					"wim2026",
+					"EVA-01",
+					"EVALUADORA"
+			);
+			crearUsuarioSiNoExiste(
+					usuarioRepository,
+					"Daniela Soto",
+					"evaluadora2@wim100.cl",
+					"wim2026",
+					"EVA-02",
+					"EVALUADORA"
+			);
+			crearUsuarioSiNoExiste(
+					usuarioRepository,
+					"Administrador WIM",
+					"admin@wim100.cl",
+					"admin2026",
+					"ADMIN",
+					"ADMIN"
+			);
 		};
+	}
+
+	private void crearUsuarioSiNoExiste(
+			UsuarioRepository usuarioRepository,
+			String nombre,
+			String correo,
+			String contrasena,
+			String codigoEvaluadora,
+			String rol
+	) {
+		usuarioRepository.findByCorreo(correo).ifPresentOrElse(existente -> {
+			if (existente.getRol() == null || existente.getRol().isBlank()) {
+				existente.setRol(rol);
+				usuarioRepository.save(existente);
+			}
+		}, () -> {
+			UsuarioEntity nuevo = new UsuarioEntity();
+			nuevo.setNombre(nombre);
+			nuevo.setCorreo(correo);
+			nuevo.setContrasena(Encriptador.sha256(contrasena));
+			nuevo.setCodigoEvaluadora(codigoEvaluadora);
+			nuevo.setRol(rol);
+			usuarioRepository.save(nuevo);
+		});
 	}
 }

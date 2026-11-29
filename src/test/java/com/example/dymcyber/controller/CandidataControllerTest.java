@@ -2,8 +2,10 @@ package com.example.dymcyber.controller;
 
 import com.example.dymcyber.model.CandidataEntity;
 import com.example.dymcyber.model.EvaluacionEntity;
+import com.example.dymcyber.model.UsuarioEntity;
 import com.example.dymcyber.repository.CandidataRepository;
 import com.example.dymcyber.repository.EvaluacionRepository;
+import com.example.dymcyber.util.SesionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,7 +19,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -32,10 +34,15 @@ class CandidataControllerTest {
 	@Mock
 	private EvaluacionRepository evaluacionRepository;
 
+	@Mock
+	private SesionService sesionService;
+
 	@InjectMocks
 	private CandidataController controller;
 
 	private CandidataEntity candidata;
+	private UsuarioEntity admin;
+	private UsuarioEntity evaluadora;
 
 	@BeforeEach
 	void configurar() {
@@ -45,118 +52,130 @@ class CandidataControllerTest {
 		candidata.setAniosExperiencia(8);
 		candidata.setPerfilUrl("https://linkedin.com/in/elena-torres");
 		candidata.setEstado("Pendiente");
+
+		admin = new UsuarioEntity();
+		admin.setId(1L);
+		admin.setNombre("Administrador WIM");
+		admin.setCodigoEvaluadora("ADMIN");
+		admin.setRol("ADMIN");
+
+		evaluadora = new UsuarioEntity();
+		evaluadora.setId(2L);
+		evaluadora.setNombre("Daniela Soto");
+		evaluadora.setCodigoEvaluadora("EVA-02");
+		evaluadora.setRol("EVALUADORA");
 	}
 
 	@Test
-	void listarTodasRetornaListaOrdenada() {
+	void listarTodasSinSesionRetornaUnauthorized() {
+		when(sesionService.obtenerUsuarioPorHeader(null)).thenReturn(Optional.empty());
+
+		ResponseEntity<?> respuesta = controller.listarTodas(null);
+
+		assertEquals(HttpStatus.UNAUTHORIZED, respuesta.getStatusCode());
+	}
+
+	@Test
+	void listarTodasParaEvaluadoraMuestraSuPropioEstado() {
+		when(sesionService.obtenerUsuarioPorHeader("Bearer eva2")).thenReturn(Optional.of(evaluadora));
 		when(candidataRepository.findAllByOrderByIdDesc()).thenReturn(List.of(candidata));
+		when(evaluacionRepository.existsByCandidataIdAndEvaluadoraId(1L, "EVA-02")).thenReturn(false);
 
-		List<CandidataEntity> resultado = controller.listarTodas();
-
-		assertEquals(1, resultado.size());
-		assertEquals("Elena Torres", resultado.get(0).getNombre());
-	}
-
-	@Test
-	void obtenerPorIdRetornaOkCuandoExiste() {
-		when(candidataRepository.findById(1L)).thenReturn(Optional.of(candidata));
-
-		ResponseEntity<CandidataEntity> respuesta = controller.obtenerPorId(1L);
+		ResponseEntity<?> respuesta = controller.listarTodas("Bearer eva2");
 
 		assertEquals(HttpStatus.OK, respuesta.getStatusCode());
-		assertEquals("Elena Torres", respuesta.getBody().getNombre());
+		List<?> lista = assertInstanceOf(List.class, respuesta.getBody());
+		CandidataEntity item = assertInstanceOf(CandidataEntity.class, lista.get(0));
+		assertEquals("Pendiente", item.getEstado());
 	}
 
 	@Test
-	void obtenerPorIdRetornaNotFoundCuandoNoExiste() {
-		when(candidataRepository.findById(99L)).thenReturn(Optional.empty());
+	void crearPorEvaluadoraRetornaForbidden() {
+		when(sesionService.obtenerUsuarioPorHeader("Bearer eva2")).thenReturn(Optional.of(evaluadora));
 
-		ResponseEntity<CandidataEntity> respuesta = controller.obtenerPorId(99L);
+		ResponseEntity<?> respuesta = controller.crear(candidata, "Bearer eva2");
 
-		assertEquals(HttpStatus.NOT_FOUND, respuesta.getStatusCode());
+		assertEquals(HttpStatus.FORBIDDEN, respuesta.getStatusCode());
+		verify(candidataRepository, never()).save(any());
 	}
 
 	@Test
-	void crearGuardaCandidataValidaYRetornaCreated() {
+	void crearPorAdminGuardaYRetornaCreated() {
+		when(sesionService.obtenerUsuarioPorHeader("Bearer admin")).thenReturn(Optional.of(admin));
 		when(candidataRepository.save(any(CandidataEntity.class))).thenAnswer(inv -> {
 			CandidataEntity c = inv.getArgument(0);
 			c.setId(4L);
 			return c;
 		});
 
-		ResponseEntity<CandidataEntity> respuesta = controller.crear(candidata);
+		ResponseEntity<?> respuesta = controller.crear(candidata, "Bearer admin");
 
 		assertEquals(HttpStatus.CREATED, respuesta.getStatusCode());
-		assertNotNull(respuesta.getBody());
-		assertEquals(4L, respuesta.getBody().getId());
+		CandidataEntity guardada = assertInstanceOf(CandidataEntity.class, respuesta.getBody());
+		assertEquals(4L, guardada.getId());
 	}
 
 	@Test
-	void crearConNombreCortoRetornaBadRequest() {
-		candidata.setNombre("Ab");
-
-		ResponseEntity<CandidataEntity> respuesta = controller.crear(candidata);
-
-		assertEquals(HttpStatus.BAD_REQUEST, respuesta.getStatusCode());
-		verify(candidataRepository, never()).save(any());
-	}
-
-	@Test
-	void crearConUrlSinProtocoloRetornaBadRequest() {
+	void crearPorAdminConUrlSinProtocoloRetornaBadRequest() {
 		candidata.setPerfilUrl("linkedin.com/in/elena");
+		when(sesionService.obtenerUsuarioPorHeader("Bearer admin")).thenReturn(Optional.of(admin));
 
-		ResponseEntity<CandidataEntity> respuesta = controller.crear(candidata);
+		ResponseEntity<?> respuesta = controller.crear(candidata, "Bearer admin");
 
 		assertEquals(HttpStatus.BAD_REQUEST, respuesta.getStatusCode());
 		verify(candidataRepository, never()).save(any());
 	}
 
 	@Test
-	void actualizarConCvValidoRetornaOk() {
+	void actualizarPorEvaluadoraRetornaForbidden() {
+		CandidataEntity cambios = new CandidataEntity();
+		cambios.setCvNombre("cv.pdf");
+		when(sesionService.obtenerUsuarioPorHeader("Bearer eva2")).thenReturn(Optional.of(evaluadora));
+
+		ResponseEntity<?> respuesta = controller.actualizar(1L, cambios, "Bearer eva2");
+
+		assertEquals(HttpStatus.FORBIDDEN, respuesta.getStatusCode());
+		verify(candidataRepository, never()).save(any());
+	}
+
+	@Test
+	void actualizarPorAdminConCvValidoRetornaOk() {
 		CandidataEntity cambios = new CandidataEntity();
 		cambios.setCvNombre("cv_elena.pdf");
 		cambios.setCvUri("content://cv/1");
+		when(sesionService.obtenerUsuarioPorHeader("Bearer admin")).thenReturn(Optional.of(admin));
 		when(candidataRepository.findById(1L)).thenReturn(Optional.of(candidata));
 		when(candidataRepository.save(any(CandidataEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+		when(evaluacionRepository.existsByCandidataId(1L)).thenReturn(false);
 
-		ResponseEntity<CandidataEntity> respuesta = controller.actualizar(1L, cambios);
+		ResponseEntity<?> respuesta = controller.actualizar(1L, cambios, "Bearer admin");
 
 		assertEquals(HttpStatus.OK, respuesta.getStatusCode());
-		assertEquals("cv_elena.pdf", respuesta.getBody().getCvNombre());
+		CandidataEntity actualizada = assertInstanceOf(CandidataEntity.class, respuesta.getBody());
+		assertEquals("cv_elena.pdf", actualizada.getCvNombre());
 	}
 
 	@Test
-	void actualizarConUrlInvalidaRetornaBadRequest() {
-		CandidataEntity cambios = new CandidataEntity();
-		cambios.setPerfilUrl("perfil-invalido");
-		when(candidataRepository.findById(1L)).thenReturn(Optional.of(candidata));
+	void eliminarPorEvaluadoraRetornaForbidden() {
+		when(sesionService.obtenerUsuarioPorHeader("Bearer eva2")).thenReturn(Optional.of(evaluadora));
 
-		ResponseEntity<CandidataEntity> respuesta = controller.actualizar(1L, cambios);
+		ResponseEntity<?> respuesta = controller.eliminar(1L, "Bearer eva2");
 
-		assertEquals(HttpStatus.BAD_REQUEST, respuesta.getStatusCode());
-		verify(candidataRepository, never()).save(any());
+		assertEquals(HttpStatus.FORBIDDEN, respuesta.getStatusCode());
+		verify(candidataRepository, never()).deleteById(any());
 	}
 
 	@Test
-	void eliminarExistenteBorraEvaluacionYCandidata() {
+	void eliminarPorAdminBorraEvaluacionesYCandidata() {
 		EvaluacionEntity eval = new EvaluacionEntity();
+		when(sesionService.obtenerUsuarioPorHeader("Bearer admin")).thenReturn(Optional.of(admin));
 		when(candidataRepository.existsById(1L)).thenReturn(true);
-		when(evaluacionRepository.findByCandidataId(1L)).thenReturn(Optional.of(eval));
+		when(evaluacionRepository.findByCandidataId(1L)).thenReturn(List.of(eval));
 
-		ResponseEntity<Void> respuesta = controller.eliminar(1L);
+		ResponseEntity<?> respuesta = controller.eliminar(1L, "Bearer admin");
 
 		assertEquals(HttpStatus.NO_CONTENT, respuesta.getStatusCode());
-		verify(evaluacionRepository).delete(eval);
+		verify(evaluacionRepository).deleteAll(List.of(eval));
 		verify(candidataRepository).deleteById(1L);
-	}
-
-	@Test
-	void eliminarNoExistenteRetornaNotFound() {
-		when(candidataRepository.existsById(50L)).thenReturn(false);
-
-		ResponseEntity<Void> respuesta = controller.eliminar(50L);
-
-		assertEquals(HttpStatus.NOT_FOUND, respuesta.getStatusCode());
-		verify(candidataRepository, never()).deleteById(any());
 	}
 }

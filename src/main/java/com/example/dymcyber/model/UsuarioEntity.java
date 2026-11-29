@@ -27,6 +27,12 @@ public class UsuarioEntity {
 	@Column(nullable = false)
 	private String codigoEvaluadora;
 
+	@Column(nullable = false)
+	private String rol = "EVALUADORA";
+
+	@Column(length = 120)
+	private String token;
+
 	public UsuarioEntity() {
 	}
 
@@ -68,5 +74,21 @@ public class UsuarioEntity {
 
 	public void setCodigoEvaluadora(String codigoEvaluadora) {
 		this.codigoEvaluadora = codigoEvaluadora;
+	}
+
+	public String getRol() {
+		return rol;
+	}
+
+	public void setRol(String rol) {
+		this.rol = rol;
+	}
+
+	public String getToken() {
+		return token;
+	}
+
+	public void setToken(String token) {
+		this.token = token;
 	}
 }

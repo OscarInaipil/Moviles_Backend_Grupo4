@@ -8,9 +8,13 @@ import java.util.Optional;
 
 public interface EvaluacionRepository extends JpaRepository<EvaluacionEntity, Long> {
 
-	Optional<EvaluacionEntity> findByCandidataId(Long candidataId);
+	Optional<EvaluacionEntity> findByCandidataIdAndEvaluadoraId(Long candidataId, String evaluadoraId);
+
+	boolean existsByCandidataIdAndEvaluadoraId(Long candidataId, String evaluadoraId);
 
 	boolean existsByCandidataId(Long candidataId);
 
-	List<EvaluacionEntity> findAllByOrderByPuntajePromedioDesc();
+	List<EvaluacionEntity> findByCandidataIdOrderByFechaEvaluacionAsc(Long candidataId);
+
+	List<EvaluacionEntity> findByCandidataId(Long candidataId);
 }

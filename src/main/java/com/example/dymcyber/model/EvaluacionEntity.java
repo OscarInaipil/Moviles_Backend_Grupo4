@@ -6,20 +6,26 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 @Entity
-@Table(name = "evaluaciones")
+@Table(
+		name = "evaluaciones",
+		uniqueConstraints = @UniqueConstraint(columnNames = {"candidataId", "evaluadoraId"})
+)
 public class EvaluacionEntity {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(nullable = false, unique = true)
+	@Column(nullable = false)
 	private Long candidataId;
 
 	@Column(nullable = false)
 	private String evaluadoraId;
+
+	private String nombreEvaluadora;
 
 	@Column(nullable = false)
 	private Integer notaLiderazgo;
@@ -67,6 +73,14 @@ public class EvaluacionEntity {
 
 	public void setEvaluadoraId(String evaluadoraId) {
 		this.evaluadoraId = evaluadoraId;
+	}
+
+	public String getNombreEvaluadora() {
+		return nombreEvaluadora;
+	}
+
+	public void setNombreEvaluadora(String nombreEvaluadora) {
+		this.nombreEvaluadora = nombreEvaluadora;
 	}
 
 	public Integer getNotaLiderazgo() {

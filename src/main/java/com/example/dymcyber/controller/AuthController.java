@@ -3,11 +3,13 @@ package com.example.dymcyber.controller;
 import com.example.dymcyber.model.UsuarioEntity;
 import com.example.dymcyber.repository.UsuarioRepository;
 import com.example.dymcyber.util.Encriptador;
+import com.example.dymcyber.util.SesionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -21,9 +23,11 @@ import java.util.Optional;
 public class AuthController {
 
 	private final UsuarioRepository usuarioRepository;
+	private final SesionService sesionService;
 
-	public AuthController(UsuarioRepository usuarioRepository) {
+	public AuthController(UsuarioRepository usuarioRepository, SesionService sesionService) {
 		this.usuarioRepository = usuarioRepository;
+		this.sesionService = sesionService;
 	}
 
 	@PostMapping("/login")
@@ -41,11 +45,24 @@ public class AuthController {
 		}
 
 		UsuarioEntity usuario = usuarioOpt.get();
+		String token = sesionService.iniciarSesion(usuario);
+		String rol = usuario.getRol() != null ? usuario.getRol() : "EVALUADORA";
+
 		Map<String, Object> respuesta = new HashMap<>();
 		respuesta.put("id", usuario.getId());
 		respuesta.put("nombre", usuario.getNombre());
 		respuesta.put("correo", usuario.getCorreo());
 		respuesta.put("codigoEvaluadora", usuario.getCodigoEvaluadora());
+		respuesta.put("rol", rol);
+		respuesta.put("token", token);
 		return ResponseEntity.ok(respuesta);
+	}
+
+	@PostMapping("/logout")
+	public ResponseEntity<Void> cerrarSesion(
+			@RequestHeader(value = "Authorization", required = false) String authHeader
+	) {
+		sesionService.cerrarSesion(authHeader);
+		return ResponseEntity.noContent().build();
 	}
 }
