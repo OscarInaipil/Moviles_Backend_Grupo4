@@ -26,7 +26,9 @@ Moviles_Backend_Grupo4/
     ├── WimBackendApplication.java
     ├── model/
     │   ├── CandidataEntity.java
+    │   ├── EvaluacionDetalleDto.java
     │   ├── EvaluacionEntity.java
+    │   ├── ResultadoConsolidadoDto.java
     │   └── UsuarioEntity.java
     ├── repository/
     │   ├── CandidataRepository.java
@@ -37,7 +39,8 @@ Moviles_Backend_Grupo4/
     │   ├── CandidataController.java
     │   └── EvaluacionController.java
     └── util/
-        └── Encriptador.java
+        ├── Encriptador.java
+        └── SesionService.java
 ```
 
 ---
@@ -47,17 +50,20 @@ Moviles_Backend_Grupo4/
 URL base local: `http://localhost:8080/api/`  
 URL desde emulador Android: `http://10.0.2.2:8080/api/`
 
-| Método | Endpoint | Descripción |
+Todas las rutas de `/api/candidatas` y `/api/evaluaciones` requieren cabecera `Authorization: Bearer <token>`.
+
+| Método | Endpoint | Rol / Descripción |
 | :---: | :--- | :--- |
-| POST | `/api/auth/login` | Valida correo y contraseña encriptada (SHA-256) |
-| GET | `/api/candidatas` | Lista todas las candidatas ordenadas por ID descendente |
-| GET | `/api/candidatas/{id}` | Obtiene una candidata por su ID |
-| POST | `/api/candidatas` | Registra una nueva candidata |
-| PUT | `/api/candidatas/{id}` | Actualiza los datos o CV de una candidata |
-| DELETE | `/api/candidatas/{id}` | Elimina una candidata y su evaluación asociada |
-| GET | `/api/evaluaciones` | Lista las evaluaciones ordenadas por puntaje |
-| GET | `/api/evaluaciones/candidata/{candidataId}` | Obtiene la evaluación de una candidata |
-| POST | `/api/evaluaciones` | Registra la evaluación de una candidata |
+| POST | `/api/auth/login` | Valida correo y contraseña encriptada (SHA-256) y entrega rol y token |
+| POST | `/api/auth/logout` | Invalida el token de sesión activo |
+| GET | `/api/candidatas` | Autenticado: lista candidatas con estado calculado según el usuario en sesión |
+| GET | `/api/candidatas/{id}` | Autenticado: obtiene una candidata por su ID |
+| POST | `/api/candidatas` | Solo `ADMIN`: registra una nueva candidata |
+| PUT | `/api/candidatas/{id}` | Solo `ADMIN`: actualiza los datos o CV de una candidata |
+| DELETE | `/api/candidatas/{id}` | Solo `ADMIN`: elimina una candidata y sus evaluaciones asociadas |
+| GET | `/api/evaluaciones/consolidadas` | Solo `ADMIN`: ranking consolidado con promedios individuales y evaluadoras faltantes |
+| GET | `/api/evaluaciones/candidata/{candidataId}` | Solo `EVALUADORA`: obtiene únicamente su propia evaluación para la candidata |
+| POST | `/api/evaluaciones` | Solo `EVALUADORA`: registra la evaluación de la sesión activa (sin duplicados) |
 
 ---
 
@@ -80,12 +86,13 @@ La conexión se configura en `src/main/resources/application.properties` (por de
   ./mvnw spring-boot:run
   ```
 
-Al iniciar por primera vez con la base vacía, se precargan 3 candidatas ficticias y 2 evaluadoras de prueba:
+Al iniciar por primera vez con la base vacía, se precargan 3 candidatas ficticias y 3 cuentas de prueba (2 evaluadoras y 1 administrador):
 
-| Correo | Contraseña | Código de evaluadora |
-| :--- | :--- | :--- |
-| `evaluadora1@wim100.cl` | `wim2026` | `EVA-01` |
-| `evaluadora2@wim100.cl` | `wim2026` | `EVA-02` |
+| Correo | Contraseña | Código | Rol |
+| :--- | :--- | :--- | :--- |
+| `evaluadora1@wim100.cl` | `wim2026` | `EVA-01` | `EVALUADORA` |
+| `evaluadora2@wim100.cl` | `wim2026` | `EVA-02` | `EVALUADORA` |
+| `admin@wim100.cl` | `admin2026` | `ADMIN` | `ADMIN` |
 
 ---
 
@@ -94,9 +101,9 @@ Al iniciar por primera vez con la base vacía, se precargan 3 candidatas fictici
 mvnw.cmd test
 ```
 Las pruebas usan JUnit 5 y Mockito sin requerir PostgreSQL activo:
-* `CandidataControllerTest`: CRUD y validaciones de URL y nombre.
-* `EvaluacionControllerTest`: cálculo de promedio, prevención de duplicados y validación de notas entre 1 y 5.
-* `AuthControllerTest`: inicio de sesión válido, campos vacíos y credenciales inválidas.
+* `CandidataControllerTest`: CRUD, autorización por rol `ADMIN` y cálculo de estado por usuario.
+* `EvaluacionControllerTest`: cálculo de promedios, prevención de duplicados, privacidad entre evaluadoras y consolidado para `ADMIN`.
+* `AuthControllerTest`: inicio de sesión con emisión de token y rol, cierre de sesión, campos vacíos y credenciales inválidas.
 * `EncriptadorTest`: generación consistente de hashes SHA-256.
 
 ---
